@@ -1,0 +1,25 @@
+[Unit]
+Description=Passive RS485 capture of the heat pump bus (receive only), published to MQTT
+After=local-fs.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/heatpump-bus
+# HPBUS_MQTT_USER and HPBUS_MQTT_PASSWORD; the file is optional so capture
+# keeps working without it (MQTT then fails to log in and keeps retrying).
+EnvironmentFile=-/home/pi/heatpump-bus/mqtt.env
+ExecStart=/usr/bin/python3 -m hpbus capture --baud 9600 --format 8N1 --mqtt-host homeassistant.local
+Restart=always
+RestartSec=10
+# Log rotation and the disk budget are handled by the capture itself
+# (20 MB files, gzipped, oldest deleted beyond 2 GB).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/pi/heatpump-bus/captures
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

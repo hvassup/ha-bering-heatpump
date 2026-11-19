@@ -1,0 +1,28 @@
+[Unit]
+Description=Pool heat pump controller (listens while the display is plugged in, controls the pump when it is not)
+After=local-fs.target network-online.target
+Wants=network-online.target
+Conflicts=hpbus-capture.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/heatpump-bus
+# HPBUS_MQTT_USER and HPBUS_MQTT_PASSWORD
+EnvironmentFile=-/home/pi/heatpump-bus/mqtt.env
+ExecStart=/usr/bin/python3 -m hpbus serve --mqtt-host homeassistant.local
+# The program pings the watchdog about once a second. If it hangs for longer than
+# this, systemd kills and restarts it; meanwhile the pump stops by itself (< 30 s).
+WatchdogSec=20
+Restart=always
+RestartSec=10
+TimeoutStopSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/pi/heatpump-bus/captures
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
