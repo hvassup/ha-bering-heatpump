@@ -21,7 +21,7 @@ Register numbers below are Modbus addresses (0-based), values big-endian.
 | Tap | DSD TECH SH-U11 (FT232R), 1 = A+, 2 = B-, 5 = GND | confirmed working |
 | Display cable 4-pin connector | pin 1 = A (~+4.6 V idle), pin 2 = GND, pin 3 = B (~0 V idle), pin 4 = +13.8 V from the pump | confirmed (measured 2026-10-30) |
 | SH-U11 own bias | its terminals show ~4.75 V on A even when connected to nothing, so voltages at the adapter cannot prove a connection | confirmed |
-| Pi device | `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BH00M5WM-if00-port0` | confirmed |
+| Pi device | `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_<serial>-if00-port0` (pass with `--device`) | confirmed |
 | Line settings | 9600 baud 8N1 (8N2 indistinguishable on receive) | confirmed (100% CRC) |
 
 ## Bus cycle

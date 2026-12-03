@@ -1,137 +1,103 @@
-# heatpump-bus
+# Bering heat pump for Home Assistant
 
-RS485 tools for the Bering BEXP20i heat pump and its wired display
-(XKAC01-V1.0): a passive sniffer, analysis, and a controller service that
-replaces the display (see "Controller service"). Only `serve`, `master` and
-`inject` transmit. Findings live in [PROTOCOL.md](PROTOCOL.md).
+Control an **AstralPool Bering BEXP20i** pool heat pump from Home Assistant,
+locally, without the vendor's display or app.
 
-Requires only `python3` and `python3-serial` (both installed on the Pi). Run
-everything from `~/heatpump-bus`.
+A Raspberry Pi with a USB-RS485 adapter connects to the cable between the heat
+pump and its wired display. The Pi speaks the pump's protocol (Modbus RTU,
+fully documented in [PROTOCOL.md](PROTOCOL.md)) and appears in Home Assistant
+via MQTT discovery. No custom component is needed.
 
-## 1. Find the line settings
+**What you get in Home Assistant**
 
-Stop the service first if it runs (the port is opened exclusively).
+- A climate entity: power on/off and setpoint (15–35 °C)
+- Preset: Silent / Smart / Powerful
+- Sensors: water inlet/outlet, ambient, coil and discharge temperature,
+  compressor frequency and current, estimated power, fan speed, error code
+- Binary sensors: compressor running, water pump, no water flow, problem
+- Raw diagnostic registers for anyone who wants to dig further
+- `Controller` and `Last safety action` sensors, so you always know who is in
+  charge and why the pump was switched off
 
-    python3 -m hpbus scan                    # 7 bauds x 8N1/8E1/8N2, 8 s each
-    python3 -m hpbus scan --bauds 9600 --formats 8N1,8E1 --seconds 20
+**Two modes, switched automatically**
 
-The best setting has repeating frame lengths, repeated identical frames and,
-above all, a checksum that verifies. 8N1 and 8N2 cannot be told apart when
-only receiving.
+| Display | What happens |
+|---|---|
+| Plugged in | Read-only. The Pi listens and publishes the state; the display stays in charge. |
+| Unplugged | The Pi takes over polling the pump, and Home Assistant controls it. |
 
-## 2. Capture
+Plug the display back in and the Pi goes silent immediately.
 
-Interactively (type annotations straight into the same terminal):
+> ⚠️ **Use at your own risk.** This sends commands to a heating appliance and
+> is not affiliated with or endorsed by AstralPool/Fluidra. It may void your
+> warranty. Safety measures are built in (see below), but you are responsible
+> for your installation. Disconnect mains power before opening the pump.
 
-    python3 -m hpbus capture --baud 9600 --format 8N1 --echo
+## Hardware
 
-Or let the service run and annotate from another SSH session:
+| Part | Used here |
+|---|---|
+| Computer | Raspberry Pi Zero 2 W (any Linux box with USB works) |
+| RS485 adapter | DSD TECH SH-U11 (FT232R); other USB-RS485 adapters should work |
+| Connection | 3 wires into the display cable: A, B and GND |
 
-    python3 -m hpbus note                    # interactive: one line per action
-    python3 -m hpbus note "setpoint 28 -> 29"
+Display cable, 4-pin connector (measured on a BEXP20i):
 
-Type the note **right after** each action. Leave ~30 s between actions so the
-analysis can compare a stable before and after.
+| Pin | Signal | Adapter (SH-U11) |
+|---|---|---|
+| 1 | A (~+4.6 V idle) | 1 = A+ |
+| 2 | GND | 5 = GND |
+| 3 | B (~0 V idle) | 2 = B- |
+| 4 | +13.8 V from the pump | **do not connect** |
 
-Files: `captures/capture-<start time>.jsonl` (the active file), rotated at
-20 MB into `.jsonl.gz`; oldest archives are deleted beyond 2 GB
-(`--max-file-mb`, `--keep-mb`). Record types:
+Use a proper connector, crimped pins or ferrules. Bare wires lost contact
+under compressor vibration during testing.
 
-    {"type":"meta", "ts":..., "baud":9600, "format":"8N1", "gap_ms":3.646, "low_latency":true}
-    {"type":"frame","ts":1793295054.304623, "len":8, "hex":"01 03 ...", "gap_ms":20.1}
-    {"type":"note", "ts":..., "text":"pressed power off"}
-    {"type":"stats","ts":..., "interval_s":60, "frames":120, "bytes":1800}
+## Install
 
-`ts` is the unix time of the first byte, `gap_ms` the silence before it.
-A frame ends after `--gap-chars` (default 3.5) character times of silence,
-but never less than `--min-gap-ms` (default 2 ms; USB timing jitter is ~1 ms).
+On the Pi (Raspberry Pi OS):
 
-## 3. Analyse
+    sudo apt install python3-serial python3-paho-mqtt
+    git clone https://github.com/hvassup/ha-bering-heatpump ~/heatpump-bus
+    cd ~/heatpump-bus
 
-    python3 -m hpbus analyze                         # all files in captures/
-    python3 -m hpbus analyze --since "2026-10-30 10:00" --until "2026-10-30 11:00"
-    python3 -m hpbus analyze captures/capture-20261030T100000.jsonl.gz --key-bytes 3
+MQTT credentials (a Home Assistant user), mode 600:
 
-Reports frame types (length + first `--key-bytes` bytes), the polling
-sequence and period, the checksum (CRC16 Modbus/ARC/USB/Maxim/CCITT/XMODEM/
-Kermit/X25, CRC8, sum8/16, xor8; at varying start/end positions, with
-constant offsets or complements), byte roles (const / flags / counter /
-slow analog / 16-bit candidates), and for each annotation the bytes that
-settled on a new value plus any rare frames (likely commands) around it.
+    printf 'HPBUS_MQTT_USER=...\nHPBUS_MQTT_PASSWORD=...\n' > mqtt.env
+    chmod 600 mqtt.env
 
-## Service
+Start the service. In `hpbus.service`, edit `--mqtt-host` if your broker is
+not `homeassistant.local`, and add `--device <port>` if your adapter is not
+`/dev/ttyUSB0`. A `/dev/serial/by-id/...` path survives reboots and replugging
+best; `ls /dev/serial/by-id/` shows yours.
 
-    sudo cp hpbus-capture.service /etc/systemd/system/
-    sudo systemctl daemon-reload
-    sudo systemctl enable --now hpbus-capture
-    journalctl -u hpbus-capture -f
-
-## Home Assistant (MQTT)
-
-The service also decodes the bus (`hpbus/protocol.py`) and publishes it to
-the Mosquitto broker on `homeassistant.local` (`hpbus/mqtt.py`), read-only:
-
-- credentials in `~/heatpump-bus/mqtt.env` (mode 600):
-  `HPBUS_MQTT_USER=...` and `HPBUS_MQTT_PASSWORD=...` (a Home Assistant user)
-- topics: `hpbus/state` (retained JSON), `hpbus/status` (online/offline),
-  discovery under `homeassistant/<component>/hpbus/...`
-- device "Pool heat pump": a climate entity (display only; changing it in
-  Home Assistant does nothing), sensors, binary sensors, raw diagnostic registers
-- key changes are published at once, the rest at most every 10 s
-  (`--mqtt-interval`); unavailable after 15 s without valid frames
-- MQTT problems are logged to the journal and never stop the capture
-
-After changing code or `mqtt.env`: `sudo systemctl restart hpbus-capture`.
-
-## Controller service (replaces hpbus-capture)
-
-`python3 -m hpbus serve` (hpbus/controller.py), installed as `hpbus.service`:
-
-- **Display plugged in:** listens and publishes, like the capture service.
-  Home Assistant's controls are ignored (`Controller` sensor = display).
-- **Display unplugged (bus quiet 10 s):** the Pi polls the pump like the
-  display (`Controller` = pi) and Home Assistant controls power (climate
-  heat/off), setpoint (15-35 °C) and preset (Silent/Smart/Powerful).
-- **Display plugged back in:** the Pi goes silent at once and listens again.
-
-Safety, all in `Policy`:
-- heater off after every start and every takeover, until switched on in HA;
-- off after 15 min without the broker / with HA offline; stays off;
-- off and `Fault lockout` after 3 consecutive reads of an error code (12,
-  the pump's comm-loss code, excepted); switching on in HA clears it;
-- "on" waits for 5 min after a switch-off; "off" is always immediate;
-- if the program dies or hangs (watchdog 20 s), the bus goes quiet and the
-  pump stops by itself within 30 s.
-
-Setpoint and preset survive restarts (`captures/controller-state.json`);
-power never does. `Last safety action` in HA says why the Pi switched off.
-Logging and notes (`python3 -m hpbus note`) work as with the capture service.
-
-Install, replacing the capture service:
-
-    sudo systemctl disable --now hpbus-capture
-    sudo cp /home/pi/heatpump-bus/hpbus.service /etc/systemd/system/
+    sudo cp hpbus.service /etc/systemd/system/
     sudo systemctl daemon-reload
     sudo systemctl enable --now hpbus
     journalctl -u hpbus -f
 
-Optional hardware watchdog (reboots the Pi if the whole system freezes):
+The device "Pool heat pump" then appears in Home Assistant under
+**Settings → Devices → MQTT**.
 
-    sudo mkdir -p /etc/systemd/system.conf.d
-    printf '[Manager]\nRuntimeWatchdogSec=15\n' | sudo tee /etc/systemd/system.conf.d/watchdog.conf
-    sudo systemctl daemon-reexec
+## Safety
 
-Test tools that transmit (stop the service first): `python3 -m hpbus master`
-(Pi as master for a fixed time) and `python3 -m hpbus inject` (single frames
-next to a running display).
+- The heater is off after every start and every takeover until you switch it on in Home Assistant.
+- It switches off after 15 min without the MQTT broker or Home Assistant.
+- It switches off with a `Fault lockout` after 3 consecutive error codes.
+- "On" waits 5 min after a switch-off; "off" is always immediate.
+- If the program hangs, systemd's watchdog restarts it and the pump stops by itself within 30 s.
 
-## Tests
+## Status
 
-    python3 -m unittest -v tests.test_hpbus tests.test_bridge tests.test_master tests.test_controller
+Runs daily on my own pool. Power, setpoint and presets are confirmed; heat/
+cool/auto mode is not decoded yet. Have a Bering, or another heat pump with an
+**XKAC01** display board? Please open an issue. It may use the same protocol.
 
-## Later
+## More
 
-`hpbus/__init__.py` lists the planned modules: `protocol` (decode frames into
-state), `mqtt` (Home Assistant discovery: climate entity plus sensors) and a
-separate transmit module that stays disabled unless explicitly enabled.
-`serialio.PassivePort` has no write method by design.
+- [PROTOCOL.md](PROTOCOL.md): every register, how it was found, and how sure I am
+- [docs/TOOLS.md](docs/TOOLS.md): the sniffer, analysis tools, capture service and tests
+
+## License
+
+[MIT](LICENSE). Provided as is, without warranty.

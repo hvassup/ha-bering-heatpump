@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import serial
 
-DEFAULT_DEVICE = "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BH00M5WM-if00-port0"
+DEFAULT_DEVICE = "/dev/ttyUSB0"  # override with --device /dev/serial/by-id/...
 
 FORMATS = {
     "8N1": (serial.PARITY_NONE, serial.STOPBITS_ONE),
