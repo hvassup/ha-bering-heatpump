@@ -8,6 +8,10 @@ pump and its wired display. The Pi speaks the pump's protocol (Modbus RTU,
 fully documented in [PROTOCOL.md](PROTOCOL.md)) and appears in Home Assistant
 via MQTT discovery. No custom component is needed.
 
+<p align="center">
+  <img src="docs/images/ha-climate-card.png" alt="The heat pump as a climate entity in Home Assistant" width="380">
+</p>
+
 **What you get in Home Assistant**
 
 - A climate entity: power on/off and setpoint (15–35 °C)
@@ -41,6 +45,10 @@ Plug the display back in and the Pi goes silent immediately.
 | RS485 adapter | DSD TECH SH-U11 (FT232R); other USB-RS485 adapters should work |
 | Connection | 3 wires into the display cable: A, B and GND |
 
+<p align="center">
+  <img src="docs/images/install-overview.jpg" alt="Installed: wired display, Raspberry Pi in a red case, USB-RS485 adapter on the display cable" width="420">
+</p>
+
 Display cable, 4-pin connector (measured on a BEXP20i):
 
 | Pin | Signal | Adapter (SH-U11) |
@@ -49,6 +57,14 @@ Display cable, 4-pin connector (measured on a BEXP20i):
 | 2 | GND | 5 = GND |
 | 3 | B (~0 V idle) | 2 = B- |
 | 4 | +13.8 V from the pump | **do not connect** |
+
+<p align="center">
+  <img src="docs/images/connector-pins.jpg" alt="The 4-pin display connector with pins numbered 1 to 4" width="280">
+  &nbsp;
+  <img src="docs/images/rs485-tap.jpg" alt="The USB-RS485 adapter wired into the cable from the heat pump, display unplugged" width="280">
+</p>
+<p align="center"><em>Left: pin numbering used in the table. Right: the adapter wired into the
+pump's cable, with the display unplugged so the Pi is in control.</em></p>
 
 Use a proper connector, crimped pins or ferrules. Bare wires lost contact
 under compressor vibration during testing.
