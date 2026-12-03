@@ -60,6 +60,7 @@ On the Pi (Raspberry Pi OS):
     sudo apt install python3-serial python3-paho-mqtt
     git clone https://github.com/hvassup/ha-bering-heatpump ~/heatpump-bus
     cd ~/heatpump-bus
+    mkdir captures      # the service may only write here (logs and saved settings)
 
 MQTT credentials (a Home Assistant user), mode 600:
 
