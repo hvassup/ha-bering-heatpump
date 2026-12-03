@@ -1,6 +1,9 @@
 """Ad-hoc: show bus traffic around the display unplug/replug notes."""
-import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find hpbus from tools/
+import json
 
 from hpbus.capture import clock
 

@@ -1,5 +1,8 @@
 """Ad-hoc: decode the Modbus cycle into registers and print a change timeline with notes."""
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find hpbus from tools/
 from hpbus.analyze import load
 from hpbus.capture import clock
 

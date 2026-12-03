@@ -128,10 +128,3 @@ next to a running display).
 ## Tests
 
     python3 -m unittest -v tests.test_hpbus tests.test_bridge tests.test_master tests.test_controller
-
-## Later
-
-`hpbus/__init__.py` lists the planned modules: `protocol` (decode frames into
-state), `mqtt` (Home Assistant discovery: climate entity plus sensors) and a
-separate transmit module that stays disabled unless explicitly enabled.
-`serialio.PassivePort` has no write method by design.

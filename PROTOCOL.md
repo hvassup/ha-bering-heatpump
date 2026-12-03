@@ -341,6 +341,6 @@ https://piscihome.es/wp-content/uploads/2021/03/Bering-Inverter-AstralPool-manua
 ## Tooling notes
 
 - `timeline.py` prints register-level changes and notes:
-  `python3 timeline.py [files]`.
+  `python3 tools/timeline.py [files]`.
 - About 0.3% of frames are split or merged by the gap framer, likely Pi
   scheduling hiccups; harmless for analysis.
